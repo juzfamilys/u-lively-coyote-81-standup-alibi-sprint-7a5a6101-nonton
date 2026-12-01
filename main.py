@@ -1,24 +1,15 @@
-"""Standup Alibi Sprint — a one-liner entry for make.fun.
+"""Standup Alibi Sprint — a one-line excuse for the daily standup.
 
-The alibi of a time-travelling attendee who was there in spirit,
-on mute, from the future. This program writes the entry line for
-the competition
-"u-lively-coyote-81-standup-alibi-sprint-7a5a6101" into entry.txt,
-byte-for-byte with no trailing newline — exactly the text the
-grader is expected to read back, nothing added, nothing trimmed.
-
-Usage:
-    python3 main.py [--check]
-
-With --check it only validates the line and writes nothing.
-Otherwise it writes entry.txt into $MAKEFUN_OUTPUT_DIR (default /output).
-Only the Python standard library is used.
+The whole program does one thing: it holds a single funny sentence about
+being at standup without actually being there, proves the sentence is
+well formed, and saves it to a file when asked.
 """
 
+import argparse
 import os
 import sys
 
-ENTRY_LINE = (
+SENTENCE = (
     "I was present at standup in spirit, on mute, from the future, "
     "which is why nobody saw me say anything."
 )
@@ -26,42 +17,70 @@ ENTRY_LINE = (
 MAX_LENGTH = 200
 
 
-def validate(line):
-    """Check the entry line against the competition's one-liner rules."""
-    problems = []
-    if not line.strip():
-        problems.append("line is blank")
-    if line != line.strip():
-        problems.append("line has leading or trailing whitespace")
-    if "\n" in line or "\r" in line:
-        problems.append("line must be a single line")
-    if len(line) > MAX_LENGTH:
-        problems.append("line is longer than %d characters" % MAX_LENGTH)
-    if "  " in line:
-        problems.append("line contains a double space")
-    if not line.endswith("."):
-        problems.append("line must end with a full stop")
-    return problems
+def collect_issues(text):
+    """Return a list of everything wrong with the sentence, if anything."""
+    issues = []
+    if not text.strip():
+        issues.append("the line is empty")
+    if text != text.strip():
+        issues.append("the line has leading or trailing whitespace")
+    if "\n" in text or "\r" in text:
+        issues.append("the line spans more than one line")
+    if len(text) > MAX_LENGTH:
+        issues.append("the line is longer than 200 characters")
+    if "  " in text:
+        issues.append("the line contains a double space")
+    if not text.endswith("."):
+        issues.append("the line does not end with a full stop")
+    return issues
 
 
-def main(argv):
-    check_only = "--check" in argv
-    problems = validate(ENTRY_LINE)
-    if problems:
-        for problem in problems:
-            print("invalid: %s" % problem, file=sys.stderr)
+def check_sentence():
+    """Validate the sentence and report the result on stdout."""
+    issues = collect_issues(SENTENCE)
+    if issues:
+        for issue in issues:
+            print(f"FAIL: {issue}")
         return 1
-    if check_only:
-        print("OK: %d chars" % len(ENTRY_LINE))
-        return 0
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "wb") as handle:
-        handle.write(ENTRY_LINE.encode("utf-8"))
-    print("wrote %s (%d chars)" % (path, len(ENTRY_LINE)))
+    print(f"OK: {len(SENTENCE)} characters, single line, ends with a full stop.")
+    print(SENTENCE)
     return 0
 
 
+def save_sentence():
+    """Write the sentence to entry.txt with no trailing newline."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(SENTENCE)
+    print(f"Wrote {path}")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="Check and save the standup alibi one-liner."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="only validate the line, do not write entry.txt",
+    )
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.check:
+        return check_sentence()
+    problems = collect_issues(SENTENCE)
+    if problems:
+        for problem in problems:
+            print(f"FAIL: {problem}", file=sys.stderr)
+        return 1
+    return save_sentence()
+
+
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())
